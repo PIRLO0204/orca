@@ -1,7 +1,7 @@
 // The inbox toolbar, after Slack's: a select checkbox with All / None / Read / Unread, Unreads toggle,
 // status filter menu, and expandable inline search. With rows picked it becomes the bulk bar: Mark read, Mark unread, Clear.
 import React, { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, ListFilter, MessageSquareDot, Search, X } from 'lucide-react'
+import { Check, ChevronDown, ListFilter, ListX, Search, X } from 'lucide-react'
 import { MarkUnreadIcon } from '@/components/icons/MarkUnreadIcon'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
@@ -18,7 +18,12 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { ActivityInboxStatusFilter } from './activity-inbox-filters'
-import { BulkIconButton, PresetItem, StatusFilterItem } from './ActivityInboxToolbarParts'
+import {
+  BulkIconButton,
+  PresetItem,
+  StatusFilterItem,
+  UnreadsToggle
+} from './ActivityInboxToolbarParts'
 
 export type ActivityInboxBulkAction = 'read' | 'unread' | 'clear'
 export type ActivityInboxPickPreset = 'all' | 'none' | 'read' | 'unread'
@@ -93,7 +98,6 @@ export function ActivityInboxToolbar({
 
   // A named status filter takes the room: Unreads goes icon-only, as in a narrow sidebar, so the status reads in full.
   const statusLabelShown = onStatusFilterChange !== undefined && statusFilter !== 'all'
-  const unreadsLabel = t('activityInbox.unreads', 'Unreads')
 
   const handleSearchToggle = (nextOpen: boolean): void => {
     setSearchOpen(nextOpen)
@@ -106,7 +110,7 @@ export function ActivityInboxToolbar({
 
   return (
     <div className="@container shrink-0 px-2 pt-0.5 pb-1.5">
-      {/* A container so a narrow sidebar drops the Unreads and Clear labels to icons instead of squeezing the row. */}
+      {/* A container so a narrow sidebar shortens the count and drops labels to icons instead of squeezing the row. */}
       <div className="flex h-6 min-w-0 items-center gap-1">
         <ButtonGroup className="h-6 shrink-0">
           <span className="inline-flex h-full items-center rounded-md border border-border bg-background px-1.5 shadow-xs dark:border-input dark:bg-input/30">
@@ -161,8 +165,14 @@ export function ActivityInboxToolbar({
 
         {pickedCount > 0 ? (
           <>
+            {/* Below 252px the longest translation would cut its trailing number, so only the number shows. */}
             <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-              {t('activityInbox.pickedCount', '{{count}} selected', { count: pickedCount })}
+              <span className="@max-[252px]:sr-only">
+                {t('activityInbox.pickedCount', '{{count}} selected', { count: pickedCount })}
+              </span>
+              <span className="hidden tabular-nums @max-[252px]:inline" aria-hidden="true">
+                {pickedCount}
+              </span>
             </span>
             <BulkIconButton
               label={t('activityInbox.markRead', 'Mark as read')}
@@ -178,43 +188,22 @@ export function ActivityInboxToolbar({
             >
               <MarkUnreadIcon className="size-3" />
             </BulkIconButton>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
+            <BulkIconButton
+              label={t('activityInbox.clear', 'Clear')}
               disabled={!pickedHasClearable}
               onClick={() => runBulk('clear')}
             >
-              <X className="size-3" />
-              <span className="@max-[232px]:sr-only">{t('activityInbox.clear', 'Clear')}</span>
-            </Button>
+              <ListX className="size-3" />
+            </BulkIconButton>
           </>
         ) : (
           <>
-            <Tooltip>
-              {/* Why a span: a trigger passed as the Toggle would overwrite its data-state="on" pressed styling. */}
-              <TooltipTrigger asChild>
-                <span className="inline-flex shrink-0">
-                  <Toggle
-                    ref={unreadsRef}
-                    variant="chip-filter"
-                    size="toolbar-compact"
-                    pressed={unreadsOnly}
-                    onPressedChange={onUnreadsOnlyChange}
-                  >
-                    <MessageSquareDot className="size-3" />
-                    <span className={statusLabelShown ? 'sr-only' : '@max-[232px]:sr-only'}>
-                      {unreadsLabel}
-                    </span>
-                  </Toggle>
-                </span>
-              </TooltipTrigger>
-              {statusLabelShown ? (
-                <TooltipContent side="top" sideOffset={4}>
-                  {unreadsLabel}
-                </TooltipContent>
-              ) : null}
-            </Tooltip>
+            <UnreadsToggle
+              ref={unreadsRef}
+              iconOnly={statusLabelShown}
+              pressed={unreadsOnly}
+              onPressedChange={onUnreadsOnlyChange}
+            />
 
             {onStatusFilterChange ? (
               <DropdownMenu>

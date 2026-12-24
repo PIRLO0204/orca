@@ -1,0 +1,40 @@
+name: x2-002 pipe probe (temporary)
+on:
+  push:
+    branches: [nwparker/rs-x2-002-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [main, fix]
+    steps:
+      - run: git config --global checkout.workers 0
+        shell: bash
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 4
+      - name: Restore the unmodified addon patch
+        if: matrix.variant == 'main'
+        shell: bash
+        run: git checkout 639569c8ef1bb52a819544c13e6e6a10314f5983 -- config/patches config/scripts/native-build pnpm-lock.yaml
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          persist-native-cache: 'false'
+      - shell: bash
+        run: node_modules/.bin/esbuild pipe-probe/owner.ts --bundle --platform=node --format=cjs --outfile=pipe-probe/out/owner.cjs || pnpm exec esbuild pipe-probe/owner.ts --bundle --platform=node --format=cjs --outfile=pipe-probe/out/owner.cjs
+      - name: Two-account probe
+        shell: pwsh
+        run: ./pipe-probe/run.ps1
+      - name: Windows tests
+        if: always()
+        shell: bash
+        env:
+          ORCA_BACKGROUND_LAUNCH: '1'
+        run: node node_modules/vitest/vitest.mjs run --config config/vitest.config.ts src/main/windows/windows-job-suspended-child-pipe-access.win32.test.ts src/main/daemon/provider-relay/testing/provider-relay-windows-exit.win32.test.ts src/main/daemon/provider-relay/testing/provider-relay-exit-pipe-lifetime.test.ts src/main/daemon/provider-relay/testing/windows-relay-close-repro.test.ts src/main/rate-limits/providers/antigravity/antigravity-usage-windows.test.ts
